@@ -37,6 +37,26 @@ describe("スキーマ検証", () => {
     expect(ChapterSchema.safeParse({ ...ch1, choices: [choice] }).success).toBe(false);
   });
 
+  it("送信時刻とアイコンは省略でき、書くなら決まった形に限る", () => {
+    const s = miniStory();
+    const ch1 = s.chapters.ch1!;
+    expect(ChapterSchema.safeParse({ ...ch1, time: "21:04", lines: [{ text: "x", time: "09:30" }] }).success).toBe(true);
+    for (const time of ["9:30", "24:00", "21:60", "21:04:00"]) {
+      expect(ChapterSchema.safeParse({ ...ch1, time }).success).toBe(false);
+    }
+    const withIcon = (icon: string) => ({ ...s.index, characters: [{ ...s.index.characters[0]!, icon }] });
+    expect(StoryIndexSchema.safeParse(withIcon("icons/a.png")).success).toBe(true);
+    expect(StoryIndexSchema.safeParse(withIcon("../secret.png")).success).toBe(false);
+    expect(StoryIndexSchema.safeParse(withIcon("icons/a.gif")).success).toBe(false);
+  });
+
+  it("索引が指すアイコン画像が無ければ指摘する", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "story-"));
+    const s = miniStory();
+    writeFileSync(path.join(dir, "index.json"), JSON.stringify({ ...s.index, characters: [{ ...s.index.characters[0]!, icon: "icons/none.png" }, ...s.index.characters.slice(1)] }));
+    expect(validateStoryDir(dir).map((i) => i.message).join()).toContain("icons/none.png");
+  });
+
   it("壊れた作品ディレクトリでは、索引に載っていない章ファイルも含めて指摘する", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "story-"));
     mkdirSync(path.join(dir, "chapters"));

@@ -3,8 +3,8 @@
   "engine": "scripted",
   "meta": { "title": "夜の図書室と青い栞" },
   "characters": [
-    { "id": "mira", "name": "みら" },
-    { "id": "kai", "name": "カイ先輩" }
+    { "id": "mira", "name": "みら", "icon": "icons/mira.svg" },
+    { "id": "kai", "name": "カイ先輩", "icon": "icons/kai.svg" }
   ],
   "firstChapter": "ch1",
   "chapters": [

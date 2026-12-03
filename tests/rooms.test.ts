@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { replay } from "../src/lib/engine/index.ts";
 import { loadStoryDir } from "../src/lib/story-files.ts";
-import { canDeliver, roomOf, skipTarget, summarizeRooms } from "../src/app/_components/rooms.ts";
+import { avatarColor, canDeliver, entryTime, roomOf, skipTarget, summarizeRooms } from "../src/app/_components/rooms.ts";
 
 // サンプル作品: ch1, ch2 はみら、ch3 はカイ先輩、ch4 はみら、ch5 はカイ先輩
 const story = loadStoryDir(path.resolve(import.meta.dirname, "../src/stories/sample"));
@@ -51,5 +51,44 @@ describe("トークルーム", () => {
   it("一覧を見ている間(部屋を開いていない)も、最初の1件だけ届く", () => {
     expect(canDeliver(story, toCh4, 1, null, {})).toBe(true);
     expect(canDeliver(story, toCh4, 2, null, {})).toBe(false);
+  });
+});
+
+describe("送信時刻とアイコンの色", () => {
+  const base = {
+    index: {
+      formatVersion: 1 as const,
+      engine: "scripted" as const,
+      meta: { title: "t" },
+      characters: [{ id: "a", name: "A" }],
+      firstChapter: "ch1",
+      chapters: [{ id: "ch1", file: "chapters/ch1.json" }],
+      endings: [{ id: "e", chapter: "ch1" }],
+      flags: [],
+    },
+  };
+  const t = [
+    { kind: "chapter" as const, chapterId: "ch1", chara: "a", charaName: "A" },
+    { kind: "line" as const, chapterId: "ch1", text: "1" },
+    { kind: "line" as const, chapterId: "ch1", text: "2" },
+    { kind: "choice" as const, chapterId: "ch1", choiceId: "c", text: "返事" },
+  ];
+
+  it("行の time が章の time より優先され、返事は章の最後の発言と同じ時刻になる", () => {
+    const story = {
+      ...base,
+      chapters: { ch1: { id: "ch1", chara: "a", time: "21:00", lines: [{ text: "1" }, { text: "2", time: "21:03" }], choices: [], ending: "e" } },
+    };
+    expect([0, 1, 2, 3].map((i) => entryTime(story, t, i))).toEqual([null, "21:00", "21:03", "21:03"]);
+  });
+
+  it("time が無ければ時刻を出さない", () => {
+    const story = { ...base, chapters: { ch1: { id: "ch1", chara: "a", lines: [{ text: "1" }, { text: "2" }], choices: [], ending: "e" } } };
+    expect([1, 2, 3].map((i) => entryTime(story, t, i))).toEqual([null, null, null]);
+  });
+
+  it("アイコンの色は id で決まる", () => {
+    expect(avatarColor("navi")).toBe(avatarColor("navi"));
+    expect(avatarColor("navi")).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

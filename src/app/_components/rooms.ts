@@ -72,3 +72,30 @@ export function skipTarget(
   while (i < transcript.length && canDeliver(story, transcript, i, openRoom, seenFrom)) i += 1;
   return i;
 }
+
+/** 吹き出しに添える送信時刻。行の time、無ければ章の time。読者の返事は章の最後の発言と同じ時刻にする */
+export function entryTime(story: Story, transcript: readonly TranscriptEntry[], index: number): string | null {
+  const entry = transcript[index];
+  if (!entry || entry.kind === "chapter") return null;
+  const chapter = story.chapters[entry.chapterId];
+  if (!chapter) return null;
+  if (entry.kind === "choice") return chapter.lines[chapter.lines.length - 1]?.time ?? chapter.time ?? null;
+  // 章は合流しないので、同じ章の入口から数えた順番がそのまま lines の位置になる
+  let n = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    const e = transcript[i]!;
+    if (e.kind === "chapter" && e.chapterId === entry.chapterId) break;
+    if (e.kind === "line" && e.chapterId === entry.chapterId) n += 1;
+  }
+  return chapter.lines[n]?.time ?? chapter.time ?? null;
+}
+
+// アイコン画像の無いキャラの丸の色。白文字を載せないので、背景から浮く中間の明るさにそろえる
+const AVATAR_COLORS = ["#7fb3d5", "#f0a07c", "#9ccc8a", "#c3a6e0", "#f2c46d", "#8fc9c0", "#e89bb0", "#a8b4c4"];
+
+/** キャラid から決まる丸の色。同じ id には常に同じ色を返す */
+export function avatarColor(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length]!;
+}

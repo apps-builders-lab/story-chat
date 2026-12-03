@@ -8,11 +8,12 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import { EndingScreen } from "./EndingScreen.tsx";
 import { StartScreen } from "./StartScreen.tsx";
 
-export type StoryEntry = { slug: string; story: Story };
+/** icons: キャラid から アイコン画像の data URL。アイコンの無いキャラは含まない */
+export type StoryEntry = { slug: string; story: Story; icons: Record<string, string> };
 
 type Phase =
   | { kind: "start" }
-  | { kind: "chat"; play: Playthrough }
+  | { kind: "chat"; play: Playthrough; initialShown: number }
   | { kind: "ending"; play: Playthrough };
 
 function storage(): Storage | null {
@@ -40,7 +41,7 @@ export function StoryApp({ stories }: { stories: StoryEntry[] }) {
 
   const entry = stories.find((e) => e.slug === slug) ?? stories[0];
   if (!entry) return null;
-  const { story } = entry;
+  const { story, icons } = entry;
 
   const persist = (play: Playthrough) => {
     const s = storage();
@@ -57,19 +58,22 @@ export function StoryApp({ stories }: { stories: StoryEntry[] }) {
     if (s) clearSave(s, story);
     const play = startPlay(story, playerName);
     persist(play);
-    setPhase({ kind: "chat", play });
+    setPhase({ kind: "chat", play, initialShown: 0 });
   };
 
+  // 再開時は履歴を一度に出し、動かさない
   const resume = () => {
     const saved = saves?.[slug];
-    if (saved?.status === "ok") setPhase({ kind: "chat", play: saved.play });
+    if (saved?.status === "ok") {
+      setPhase({ kind: "chat", play: saved.play, initialShown: saved.play.transcript.length });
+    }
   };
 
   const onChoose = (choiceId: string) => {
     if (phase.kind !== "chat") return;
     const play = choose(story, phase.play, choiceId);
     persist(play);
-    setPhase({ kind: "chat", play });
+    setPhase({ kind: "chat", play, initialShown: phase.initialShown });
   };
 
   const backToStart = () => {
@@ -93,7 +97,9 @@ export function StoryApp({ stories }: { stories: StoryEntry[] }) {
       return (
         <ChatScreen
           story={story}
+          icons={icons}
           play={phase.play}
+          initialShown={phase.initialShown}
           onChoose={onChoose}
           onEnding={() => setPhase({ kind: "ending", play: phase.play })}
         />

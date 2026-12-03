@@ -42,6 +42,10 @@
               "name": {
                 "type": "string",
                 "minLength": 1
+              },
+              "icon": {
+                "type": "string",
+                "pattern": "^icons\\/[A-Za-z0-9_-]+\\.(png|jpg|jpeg|webp|svg)$"
               }
             },
             "required": [
@@ -131,6 +135,10 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]+$"
         },
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
         "lines": {
           "minItems": 1,
           "type": "array",
@@ -140,6 +148,10 @@
               "text": {
                 "type": "string",
                 "minLength": 1
+              },
+              "time": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
               }
             },
             "required": [

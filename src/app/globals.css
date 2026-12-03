@@ -1,4 +1,4 @@
-/* 案B「生成りと若草」(docs/ui-design.md)。chatscope は CSS 変数を持たないため、.sc-theme を外側に付けてカスケードで上書きする */
+/* チャット画面はスマホ版 LINE の標準の着せかえに合わせる。開始画面と終了画面は案B「生成りと若草」(docs/ui-design.md)。chatscope は CSS 変数を持たないため、.sc-theme を外側に付けてカスケードで上書きする */
 
 /* 配色は3画面で共有するため :root に置く */
 :root {
@@ -13,6 +13,15 @@
   --sc-bar-bg: #f0f2f5;
   --sc-divider: #e9edef;
   --sc-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  /* LINE の標準の配色。トーク背景は青みの灰、自分の吹き出しは黄緑、未読の印はブランドの緑 */
+  --ln-bg: #8cabd8;
+  --ln-out-bg: #8de055;
+  --ln-in-bg: #ffffff;
+  --ln-text: #111111;
+  --ln-meta: #2d3f55;
+  --ln-green: #06c755;
+  --ln-list-muted: #707070;
+  --ln-divider: #eeeeee;
   --sc-font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
 }
 
@@ -51,53 +60,55 @@ body {
   width: 100%;
   max-width: 560px;
   height: 100dvh;
-  background: var(--sc-bg);
+  background: var(--ln-bg);
 }
 
 .sc-theme .cs-main-container {
   border: 0;
-  background: var(--sc-bg);
+  background: var(--ln-bg);
   font-family: var(--sc-font);
 }
 
 .sc-theme .cs-chat-container,
 .sc-theme .cs-message-list {
-  background: var(--sc-bg);
-  color: var(--sc-text);
+  background: var(--ln-bg);
+  color: var(--ln-text);
 }
 
-/* ヘッダ: 白の塗り、下線の代わりに薄い影 */
+/* ヘッダ: LINE と同じく背景と同じ色で、黒い戻る印と太字の名前だけを置く */
 .sc-theme .cs-conversation-header {
   position: relative;
-  background: #ffffff;
+  align-items: center;
+  min-height: 52px;
+  background: var(--ln-bg);
   border: 0;
-  box-shadow: 0 1px 0 rgba(11, 20, 26, 0.08);
-  padding: 10px 16px;
+  padding: 6px 12px 6px 8px;
   font-family: var(--sc-font);
 }
 
 .sc-theme .cs-conversation-header__user-name {
   background: transparent;
-  color: var(--sc-text);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
+  color: var(--ln-text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .sc-theme .cs-conversation-header__info {
   background: transparent;
-  color: var(--sc-muted);
-  font-size: 12px;
-  line-height: 1.4;
+  color: var(--ln-meta);
+  font-size: 11px;
+  line-height: 1.3;
 }
 
 /* 一覧: 左右対称の余白、既定の末尾の大きな隙間を詰める */
 .sc-theme .cs-message-list__scroll-wrapper {
-  padding: 12px 12px 0;
+  padding: 12px 10px 0 12px;
 }
 
+/* 吹き出しは時刻と既読を横に添える分を残して、画面幅の8割弱まで */
 .sc-theme .cs-message-list__scroll-wrapper > .cs-message {
-  max-width: 76%;
+  max-width: 84%;
 }
 
 .sc-theme .cs-message-list__scroll-wrapper > .cs-message:nth-last-child(4) {
@@ -110,46 +121,110 @@ body {
   font-family: var(--sc-font);
 }
 
-/* 間隔: 同じ側の連続は 2px、話者が変わる所は 12px。左右寄せの margin auto を壊さないよう margin-top だけを指定する */
+/* 間隔: 同じ側の連続は 8px、話者が変わる所は 16px。左右寄せの margin auto を壊さないよう margin-top だけを指定する */
 .sc-theme .cs-message-list .cs-message.cs-message--incoming:not(:first-child),
 .sc-theme .cs-message-list .cs-message.cs-message--outgoing:not(:first-child) {
-  margin-top: 2px;
+  margin-top: 8px;
 }
 
 .sc-theme .cs-message-list .cs-message.cs-message--incoming + .cs-message.cs-message--outgoing,
 .sc-theme .cs-message-list .cs-message.cs-message--outgoing + .cs-message.cs-message--incoming {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 
-/* 吹き出し本体 */
+/* 吹き出し本体: LINE の丸みの強い角、影なし */
 .sc-theme .cs-message .cs-message__content {
   padding: 8px 12px;
   font-family: var(--sc-font);
-  font-size: 16px;
-  line-height: 1.55;
-  color: var(--sc-bubble-text);
-  box-shadow: var(--sc-shadow);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ln-text);
+  border-radius: 18px;
+  box-shadow: none;
 }
 
 .sc-theme .cs-message.cs-message--incoming .cs-message__content {
-  background-color: var(--sc-in-bg);
-  border-radius: 8px;
+  background-color: var(--ln-in-bg);
+  border-radius: 18px;
 }
 
 .sc-theme .cs-message.cs-message--outgoing .cs-message__content {
-  background-color: var(--sc-out-bg);
-  border-radius: 8px;
+  background-color: var(--ln-out-bg);
+  border-radius: 18px;
 }
 
-/* 尻尾の代わりに、塊の最初の吹き出しだけ外側の上の角を詰めて話者の側を示す */
-.sc-theme .cs-message.cs-message--incoming.cs-message--first .cs-message__content,
-.sc-theme .cs-message.cs-message--incoming.cs-message--single .cs-message__content {
-  border-top-left-radius: 2px;
+/* 尻尾: 塊の最初の吹き出しだけ、外側の上に小さく反った角を付ける */
+.sc-theme .cs-message .cs-message__content-wrapper {
+  position: relative;
 }
 
-.sc-theme .cs-message.cs-message--outgoing.cs-message--first .cs-message__content,
-.sc-theme .cs-message.cs-message--outgoing.cs-message--single .cs-message__content {
-  border-top-right-radius: 2px;
+.sc-theme .cs-message.cs-message--first .cs-message__content-wrapper::before,
+.sc-theme .cs-message.cs-message--single .cs-message__content-wrapper::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  clip-path: path("M0 0 C 6 0 10 3 14 12 L 14 0 Z");
+}
+
+.sc-theme .cs-message.cs-message--incoming.cs-message--first .cs-message__content-wrapper::before,
+.sc-theme .cs-message.cs-message--incoming.cs-message--single .cs-message__content-wrapper::before {
+  left: -6px;
+  background: var(--ln-in-bg);
+}
+
+.sc-theme .cs-message.cs-message--outgoing.cs-message--first .cs-message__content-wrapper::before,
+.sc-theme .cs-message.cs-message--outgoing.cs-message--single .cs-message__content-wrapper::before {
+  right: -6px;
+  background: var(--ln-out-bg);
+  transform: scaleX(-1);
+}
+
+/* アイコン: 相手の発言の塊の先頭にだけ、左上に丸く置く */
+.sc-theme .cs-message .cs-message__avatar {
+  justify-content: flex-start;
+  width: 36px;
+  margin-right: 10px;
+}
+
+.sc-theme .cs-message.cs-message--avatar-spacer {
+  margin-left: 46px;
+}
+
+.sc-theme .cs-avatar.sc-avatar {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.sc-theme .cs-avatar.sc-avatar > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sc-avatar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* 時刻: 吹き出しの外側の下に小さく添える。物語に時刻が無ければ空になる */
+.sc-theme .cs-message.cs-message--incoming::after {
+  content: attr(data-time);
+  align-self: flex-end;
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--ln-meta);
+  white-space: nowrap;
 }
 
 /* スクロールバー(perfect-scrollbar)の既定の水色を無彩色にそろえる */
@@ -168,44 +243,59 @@ body {
 
 /* ---------- 選択肢チップ ---------- */
 
+/* LINE のクイックリプライのように、トークの下端に丸いボタンを横一列に並べ、はみ出す分は横に送る */
 .sc-choices {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex-wrap: nowrap;
   gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background: var(--sc-bar-bg);
+  overflow-x: auto;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--ln-bg);
+  scrollbar-width: none;
+}
+
+.sc-choices::-webkit-scrollbar {
+  display: none;
+}
+
+/* 1つ目を右端からでなく左端から並べ、ボタンが少ないときは右に寄せる */
+.sc-choices > :first-child {
+  margin-left: auto;
 }
 
 .sc-chip {
-  min-height: 40px;
-  padding: 8px 16px;
+  flex-shrink: 0;
+  min-height: 36px;
+  max-width: 80vw;
+  padding: 7px 16px;
   font-family: var(--sc-font);
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1.4;
-  text-align: left;
-  border: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 999px;
   background: #ffffff;
-  color: var(--sc-accent);
-  box-shadow: var(--sc-shadow);
+  color: var(--ln-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   cursor: pointer;
 }
 
-.sc-chip:active,
-.sc-chip-ending {
-  background: var(--sc-accent);
-  color: #ffffff;
+.sc-chip:active {
+  background: #ececec;
 }
 
 .sc-chip:focus-visible {
-  outline: 2px solid var(--sc-accent);
+  outline: 2px solid var(--ln-text);
   outline-offset: 2px;
 }
 
 @media (hover: hover) {
-  .sc-chip:not(.sc-chip-ending):hover {
-    background: #f5f6f6;
+  .sc-chip:hover {
+    background: #f5f5f5;
   }
 }
 
@@ -464,15 +554,21 @@ body {
 /* ---------- 既読と入力中(相手の反応の段取り) ---------- */
 
 /* 既読: LINE のように、読者の吹き出しの左下に小さく添える */
-.sc-theme .cs-message.cs-message--outgoing.sc-read::before {
-  content: "既読";
+.sc-theme .cs-message.cs-message--outgoing::before {
+  content: attr(data-time);
   align-self: flex-end;
   flex-shrink: 0;
   margin-right: 4px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--sc-muted);
-  white-space: nowrap;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--ln-meta);
+  text-align: right;
+  white-space: pre;
+}
+
+/* 既読: LINE と同じく時刻の上に重ねる */
+.sc-theme .cs-message.cs-message--outgoing.sc-read::before {
+  content: "既読\A" attr(data-time);
 }
 
 .sc-theme .cs-message.sc-read-enter::before {
@@ -492,7 +588,7 @@ body {
 
 .sc-typing {
   display: inline-block;
-  color: var(--sc-accent);
+  color: var(--ln-meta);
   animation:
     sc-fade 150ms ease-out both,
     sc-typing-pulse 1.4s ease-in-out 150ms infinite;
@@ -508,11 +604,11 @@ body {
   height: 100%;
 }
 
-/* 一覧: 白の地に、名前と最後の発言を2段で並べる */
+/* 一覧: LINE のトーク一覧のように、白の地にアイコン、名前と最後の発言、右に時刻と未読数 */
 .sc-theme .cs-sidebar.sc-talk-list {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--sc-divider);
+  border-right: 1px solid var(--ln-divider);
   background: #ffffff;
 }
 
@@ -520,119 +616,137 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 14px 16px 12px;
-  background: var(--sc-bar-bg);
-  border-bottom: 1px solid var(--sc-divider);
+  padding: 14px 16px 10px;
+  background: #ffffff;
 }
 
 .sc-talk-list-title {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
-  color: var(--sc-text);
+  color: var(--ln-text);
 }
 
 .sc-talk-list-story {
-  font-size: 13px;
-  color: var(--sc-muted);
+  font-size: 12px;
+  color: var(--ln-list-muted);
 }
 
 .sc-theme .cs-conversation-list {
   background: #ffffff;
 }
 
+/* 並び: [アイコン][名前/最後の発言][時刻/未読数] */
 .sc-theme .cs-conversation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
   align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--sc-divider);
+  padding: 10px 16px;
+  border: 0;
   background: #ffffff;
   font-family: var(--sc-font);
   animation: sc-fade 0.2s ease-out both;
 }
 
-.sc-theme .cs-conversation:hover {
-  background: var(--sc-bar-bg);
-}
-
+.sc-theme .cs-conversation:hover,
 .sc-theme .cs-conversation.cs-conversation--active {
-  background: var(--sc-bar-bg);
+  background: #f4f4f4;
 }
 
 .sc-theme .cs-conversation:focus-visible {
-  outline: 2px solid var(--sc-accent);
+  outline: 2px solid var(--ln-text);
   outline-offset: -2px;
 }
 
+.sc-theme .cs-conversation > .cs-avatar.sc-avatar {
+  grid-row: 1 / 3;
+  width: 50px;
+  min-width: 50px;
+  height: 50px;
+  min-height: 50px;
+  margin: 0;
+}
+
 .sc-theme .cs-conversation .cs-conversation__content {
+  grid-row: 1 / 3;
   margin: 0;
   min-width: 0;
 }
 
 .sc-theme .cs-conversation .cs-conversation__name {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--sc-text);
+  font-weight: 700;
+  color: var(--ln-text);
 }
 
 .sc-theme .cs-conversation .cs-conversation__info {
-  margin-top: 2px;
-  font-size: 14px;
+  margin-top: 3px;
+  font-size: 13px;
   font-weight: 400;
-  color: var(--sc-muted);
+  color: var(--ln-list-muted);
 }
 
-/* 未読数: 緑の地に白文字の丸 */
+.sc-theme .cs-conversation .cs-conversation__last-activity-time {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: end;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ln-list-muted);
+}
+
+/* 未読数: LINE の緑の丸に白い数字 */
 .sc-theme .cs-conversation .cs-conversation__unread {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
   position: static;
-  flex-shrink: 0;
-  margin-left: 8px;
-  min-width: 22px;
-  height: 22px;
+  min-width: 20px;
+  height: 20px;
+  margin-top: 4px;
   padding: 0 6px;
-  border-radius: 11px;
-  background: var(--sc-accent);
+  border-radius: 10px;
+  background: var(--ln-green);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 20px;
   text-align: center;
 }
 
-/* 一覧へ戻るボタン(狭い画面のみ)。他の部屋の未読数を添える */
+/* 一覧へ戻るボタン(狭い画面のみ)。LINE と同じく、黒い印の横に他の部屋の未読数を数字だけで出す */
 .sc-theme .cs-conversation-header .cs-conversation-header__back.sc-back {
-  margin-right: 4px;
+  margin-right: 2px;
 }
 
 .sc-back-button {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  min-width: 40px;
   min-height: 40px;
-  padding: 0 6px 0 0;
+  padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--sc-accent);
+  color: var(--ln-text);
   font: inherit;
-  font-size: 28px;
-  line-height: 1;
   cursor: pointer;
 }
 
 .sc-back-button:focus-visible {
-  outline: 2px solid var(--sc-accent);
+  outline: 2px solid var(--ln-text);
   border-radius: 6px;
 }
 
-.sc-back-count {
-  min-width: 20px;
+.sc-back-arrow {
+  width: 12px;
   height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--sc-accent);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 20px;
-  text-align: center;
+}
+
+.sc-back-count {
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .sc-room-empty {
@@ -640,11 +754,11 @@ body {
   flex: 1;
   align-items: center;
   justify-content: center;
-  color: var(--sc-muted);
+  color: var(--ln-meta);
   font-size: 14px;
 }
 
-/* 通知: 開いていない部屋に届いた発言を、画面上部に一時的に出す */
+/* 通知: 開いていない部屋に届いた発言を、画面上部にアイコン付きで一時的に出す */
 .sc-banner {
   position: absolute;
   top: 8px;
@@ -652,15 +766,14 @@ body {
   right: 8px;
   z-index: 10;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 4px 16px rgba(11, 20, 26, 0.18);
-  color: var(--sc-text);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  color: var(--ln-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -668,7 +781,14 @@ body {
 }
 
 .sc-banner:focus-visible {
-  outline: 2px solid var(--sc-accent);
+  outline: 2px solid var(--ln-text);
+}
+
+.sc-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .sc-banner-name {
@@ -677,10 +797,9 @@ body {
 }
 
 .sc-banner-text {
-  max-width: 100%;
   overflow: hidden;
   font-size: 14px;
-  color: var(--sc-muted);
+  color: var(--ln-list-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }

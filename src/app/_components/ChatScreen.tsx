@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Avatar,
   ChatContainer,
   Conversation,
   ConversationHeader,
@@ -15,10 +16,12 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { currentChoices, type Playthrough, type TranscriptEntry } from "../../lib/engine/index.ts";
 import type { Story } from "../../lib/schema.ts";
 import { revealSteps } from "./reveal.ts";
-import { canDeliver, roomOf, skipTarget, summarizeRooms, type SeenFrom } from "./rooms.ts";
+import { avatarColor, canDeliver, entryTime, roomOf, skipTarget, summarizeRooms, type SeenFrom } from "./rooms.ts";
 
 type Props = {
   story: Story;
+  /** キャラid から アイコン画像の data URL */
+  icons: Record<string, string>;
   play: Playthrough;
   /** 画面を開いた時点で表示済みとみなす件数。再開時は全件にして、履歴を動かさない */
   initialShown: number;
@@ -26,7 +29,7 @@ type Props = {
   onEnding: () => void;
 };
 
-type Bubble = { key: string; direction: "incoming" | "outgoing"; text: string; animate: boolean; read: boolean };
+type Bubble = { key: string; direction: "incoming" | "outgoing"; text: string; time: string | null; animate: boolean; read: boolean };
 type Banner = { key: number; room: string; name: string; text: string };
 
 const BANNER_MS = 5000;
@@ -40,6 +43,7 @@ function roomBubbles(story: Story, visible: TranscriptEntry[], room: string, ani
       key: `msg-${i}`,
       direction: e.kind === "line" ? "incoming" : "outgoing",
       text: e.text,
+      time: entryTime(story, visible, i),
       animate: i >= animateFrom,
       read: e.kind === "choice" && i < readUpTo,
     });
@@ -65,6 +69,21 @@ function charaName(story: Story, chara: string): string {
   return story.index.characters.find((c) => c.id === chara)?.name ?? chara;
 }
 
+/**
+ * 丸いアイコン。画像が無いキャラは id から決まる色の丸にする。
+ * chatscope は子要素の型で Avatar を見分けるため、部品にせず Avatar 要素をそのまま返す
+ */
+function charaAvatar(story: Story, icons: Record<string, string>, chara: string) {
+  const name = charaName(story, chara);
+  const src = icons[chara];
+  if (src) return <Avatar src={src} name={name} className="sc-avatar" />;
+  return (
+    <Avatar name={name} className="sc-avatar">
+      <span className="sc-avatar-fill" style={{ background: avatarColor(chara) }} role="img" aria-label={name} />
+    </Avatar>
+  );
+}
+
 /** chatscope の Conversation は div なので、キーボードでも開けるようにする */
 function activateOnKey(open: () => void) {
   return (e: KeyboardEvent) => {
@@ -84,7 +103,7 @@ function ChoiceBar({ children }: { as?: unknown; children: ReactNode }) {
   );
 }
 
-export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Props) {
+export function ChatScreen({ story, icons, play, initialShown, onChoose, onEnding }: Props) {
   const { transcript } = play;
   // 返事を待っている部屋。読者が選べるのはこの部屋だけ
   const activeRoom = story.chapters[play.state.chapterId]?.chara ?? "";
@@ -179,8 +198,11 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
             onClick={() => open(banner.room)}
             aria-label={`${banner.name}からの新着メッセージを開く`}
           >
-            <span className="sc-banner-name">{banner.name}</span>
-            <span className="sc-banner-text">{banner.text}</span>
+            {charaAvatar(story, icons, banner.room)}
+            <span className="sc-banner-body">
+              <span className="sc-banner-name">{banner.name}</span>
+              <span className="sc-banner-text">{banner.text}</span>
+            </span>
           </button>
         )}
         <MainContainer>
@@ -195,6 +217,7 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
                   key={r.chara}
                   name={r.name}
                   info={r.lastText}
+                  lastActivityTime={entryTime(story, visible, r.lastIndex) ?? undefined}
                   unreadCnt={r.unread}
                   active={r.chara === openRoom}
                   onClick={() => open(r.chara)}
@@ -202,7 +225,9 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
                   role="button"
                   tabIndex={0}
                   aria-label={r.unread > 0 ? `${r.name}、未読${r.unread}件` : r.name}
-                />
+                >
+                  {charaAvatar(story, icons, r.chara)}
+                </Conversation>
               ))}
             </ConversationList>
           </Sidebar>
@@ -213,7 +238,9 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
               <ConversationHeader>
                 <ConversationHeader.Back className="sc-back">
                   <button type="button" className="sc-back-button" onClick={() => open(null)} aria-label="トーク一覧へ戻る">
-                    <span aria-hidden="true">‹</span>
+                    <svg className="sc-back-arrow" viewBox="0 0 12 20" aria-hidden="true">
+                      <path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                     {otherUnread > 0 && <span className="sc-back-count">{otherUnread}</span>}
                   </button>
                 </ConversationHeader.Back>
@@ -228,28 +255,33 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
                       <span key="typing" className="sc-typing">
                         入力中…
                       </span>
-                    ) : (
-                      <span key="title" className="sc-fade-in">
-                        {story.index.meta.title}
-                      </span>
-                    )
+                    ) : undefined
                   }
                 />
               </ConversationHeader>
               <MessageList key={openRoom} scrollBehavior="smooth" onClick={skip}>
-                {bubbles.map((b, i) => (
+                {bubbles.map((b, i) => {
+                  const pos = position(bubbles, i);
+                  // LINE と同じく、相手の発言の塊の先頭にだけアイコンを出す
+                  const head = b.direction === "incoming" && (pos === "first" || pos === "single");
+                  return (
                   <Message
                     key={b.key}
+                    data-time={b.time ?? undefined}
+                    avatarPosition={head ? "tl" : undefined}
+                    avatarSpacer={b.direction === "incoming" && !head}
                     className={
                       [b.animate && "sc-enter", b.read && "sc-read", b.read && b.animate && "sc-read-enter"].filter(Boolean).join(" ") ||
                       undefined
                     }
-                    model={{ direction: b.direction, position: position(bubbles, i) }}
+                    model={{ direction: b.direction, position: pos }}
                   >
+                    {head && charaAvatar(story, icons, openRoom)}
                     {/* 既定の html 表示はプレイヤー名をHTMLとして解釈するため、テキスト表示を使う */}
                     <Message.TextContent text={b.text} />
                   </Message>
-                ))}
+                  );
+                })}
               </MessageList>
               <ChoiceBar as={MessageInput}>
                 {!canAnswer
