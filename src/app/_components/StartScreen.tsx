@@ -2,20 +2,23 @@
 
 import { useState, type FormEvent } from "react";
 import type { LoadResult } from "../../lib/save.ts";
-import type { Story } from "../../lib/schema.ts";
+import type { StoryEntry } from "./StoryApp.tsx";
 
 export const NAME_MAX_LENGTH = 20;
 
 type Props = {
-  story: Story;
-  saved: LoadResult | null;
+  stories: StoryEntry[];
+  selected: string;
+  saves: Record<string, LoadResult> | null;
+  onSelect: (slug: string) => void;
   onStart: (playerName: string) => void;
   onResume: () => void;
 };
 
-export function StartScreen({ story, saved, onStart, onResume }: Props) {
+export function StartScreen({ stories, selected, saves, onSelect, onStart, onResume }: Props) {
   const [name, setName] = useState("");
   const trimmed = name.trim();
+  const saved = saves?.[selected] ?? null;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -25,7 +28,22 @@ export function StartScreen({ story, saved, onStart, onResume }: Props) {
   return (
     <main className="sc-shell">
       <section className="sc-panel">
-        <h1 className="sc-title">{story.index.meta.title}</h1>
+        <h1 className="sc-title">読む物語を選んでください</h1>
+        <div className="sc-picker" role="group" aria-label="作品">
+          {stories.map(({ slug, story }) => (
+            <button
+              key={slug}
+              type="button"
+              className="sc-pick"
+              aria-pressed={slug === selected}
+              onClick={() => onSelect(slug)}
+            >
+              <span>{story.index.meta.title}</span>
+              {saves?.[slug]?.status === "ok" && <span className="sc-pick-badge">つづきあり</span>}
+            </button>
+          ))}
+        </div>
+
         <form onSubmit={submit} className="sc-form">
           <label htmlFor="player-name" className="sc-label">
             あなたの名前を入力してください

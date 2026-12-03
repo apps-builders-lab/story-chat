@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "engine": "scripted",
+  "meta": { "title": "チュートリアル: はじめてのチャット物語" },
+  "characters": [
+    { "id": "navi", "name": "案内役のナビ" },
+    { "id": "mint", "name": "ミント" }
+  ],
+  "firstChapter": "ch1",
+  "chapters": [
+    { "id": "ch1", "file": "chapters/ch1.json" },
+    { "id": "ch2", "file": "chapters/ch2.json" },
+    { "id": "ch3", "file": "chapters/ch3.json" },
+    { "id": "ch4", "file": "chapters/ch4.json" }
+  ],
+  "endings": [
+    { "id": "ed_full", "chapter": "ch3" },
+    { "id": "ed_quick", "chapter": "ch4" }
+  ],
+  "flags": ["flag_polite", "flag_casual", "flag_met_mint"]
+}

@@ -5,13 +5,14 @@ import { describe, expect, it } from "vitest";
 import { ChapterSchema, StoryIndexSchema } from "../src/lib/schema.ts";
 import { validateStoryDir } from "../src/lib/story-files.ts";
 import { buildJsonSchema } from "../src/lib/json-schema.ts";
+import { STORY_CATALOG } from "../src/stories/catalog.ts";
 import { miniStory } from "./helpers.ts";
 
-const SAMPLE_DIR = path.resolve(import.meta.dirname, "../src/stories/sample");
+const ROOT = path.resolve(import.meta.dirname, "..");
 
 describe("スキーマ検証", () => {
-  it("サンプル作品の全JSONがスキーマを通る", () => {
-    expect(validateStoryDir(SAMPLE_DIR)).toEqual([]);
+  it.each(STORY_CATALOG)("同梱作品 $slug の全JSONがスキーマを通る", ({ dir }) => {
+    expect(validateStoryDir(path.join(ROOT, dir))).toEqual([]);
   });
 
   it("検査用作品はスキーマを通る", () => {
@@ -54,5 +55,11 @@ describe("JSON Schema の形式文書", () => {
     const file = path.resolve(import.meta.dirname, "../docs/schema.json");
     const onDisk = JSON.parse(readFileSync(file, "utf8"));
     expect(onDisk).toEqual(buildJsonSchema());
+  });
+});
+
+describe("同梱作品の一覧", () => {
+  it.each(STORY_CATALOG)("$slug のフォルダ名と slug が一致する", ({ slug, dir }) => {
+    expect(dir).toBe(`src/stories/${slug}`);
   });
 });

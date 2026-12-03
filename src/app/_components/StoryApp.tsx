@@ -8,6 +8,8 @@ import { ChatScreen } from "./ChatScreen.tsx";
 import { EndingScreen } from "./EndingScreen.tsx";
 import { StartScreen } from "./StartScreen.tsx";
 
+export type StoryEntry = { slug: string; story: Story };
+
 type Phase =
   | { kind: "start" }
   | { kind: "chat"; play: Playthrough }
@@ -21,15 +23,24 @@ function storage(): Storage | null {
   }
 }
 
-export function StoryApp({ story }: { story: Story }) {
+function readAllSaves(stories: StoryEntry[]): Record<string, LoadResult> {
+  const s = storage();
+  return Object.fromEntries(stories.map((e) => [e.slug, s ? readSave(s, e.story) : { status: "none" }]));
+}
+
+export function StoryApp({ stories }: { stories: StoryEntry[] }) {
+  const [slug, setSlug] = useState(stories[0]?.slug ?? "");
   const [phase, setPhase] = useState<Phase>({ kind: "start" });
   // localStorage はブラウザにしか無いため、セーブの読み込みはマウント後に行う
-  const [saved, setSaved] = useState<LoadResult | null>(null);
+  const [saves, setSaves] = useState<Record<string, LoadResult> | null>(null);
 
   useEffect(() => {
-    const s = storage();
-    setSaved(s ? readSave(s, story) : { status: "none" });
-  }, [story]);
+    setSaves(readAllSaves(stories));
+  }, [stories]);
+
+  const entry = stories.find((e) => e.slug === slug) ?? stories[0];
+  if (!entry) return null;
+  const { story } = entry;
 
   const persist = (play: Playthrough) => {
     const s = storage();
@@ -50,6 +61,7 @@ export function StoryApp({ story }: { story: Story }) {
   };
 
   const resume = () => {
+    const saved = saves?.[slug];
     if (saved?.status === "ok") setPhase({ kind: "chat", play: saved.play });
   };
 
@@ -61,14 +73,22 @@ export function StoryApp({ story }: { story: Story }) {
   };
 
   const backToStart = () => {
-    const s = storage();
-    setSaved(s ? readSave(s, story) : { status: "none" });
+    setSaves(readAllSaves(stories));
     setPhase({ kind: "start" });
   };
 
   switch (phase.kind) {
     case "start":
-      return <StartScreen story={story} saved={saved} onStart={startNew} onResume={resume} />;
+      return (
+        <StartScreen
+          stories={stories}
+          selected={entry.slug}
+          saves={saves}
+          onSelect={setSlug}
+          onStart={startNew}
+          onResume={resume}
+        />
+      );
     case "chat":
       return (
         <ChatScreen
