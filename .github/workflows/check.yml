@@ -1,20 +1,136 @@
 name: check
 
-# pushとプルリクエストのたびに、型検査・作品検証・テスト・ビルドを回す
+# pushとプルリクエストのたびに、型検査・作品検証・テスト・ビルドを回し、
+# 結果の報告書を ci-reports ブランチへ積む。ci-reports への報告pushはCIを起こさない。
 on:
   push:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # 全ブランチを取得して、報告stepから origin/ci-reports を見えるようにする
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run build
+
+      - id: install
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm ci --no-audit --no-fund 2>&1 | tee install-output.txt
+
+      - id: typecheck
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx tsc --noEmit 2>&1 | tee typecheck-output.txt
+
+      - id: validate
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run validate:story 2>&1 | tee validate-output.txt
+
+      - id: lint
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run lint:story 2>&1 | tee lint-output.txt
+
+      - id: tests
+        continue-on-error: true
+        run: |
+          npx vitest run --reporter=basic 2>&1 | tee vitest-output.txt
+          code=${PIPESTATUS[0]}
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee build-output.txt
+
+      - name: report (結果は ci-reports 専用ブランチへ。mainの履歴には積まない)
+        if: always()
+        run: |
+          sha=$(git rev-parse HEAD)
+          mkdir -p ci-report
+          {
+            echo "# check report $sha"
+            echo "- run: $GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT)"
+            echo "- install: ${{ steps.install.outcome }}"
+            echo "- typecheck: ${{ steps.typecheck.outcome }}"
+            echo "- validate: ${{ steps.validate.outcome }}"
+            echo "- lint: ${{ steps.lint.outcome }}"
+            echo "- tests exit: ${{ steps.tests.outputs.exit }}"
+            echo "- build: ${{ steps.build.outcome }}"
+            echo
+            echo "## install tail"
+            echo '```'
+            tail -c 2000 install-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo "## typecheck tail"
+            echo '```'
+            tail -c 8000 typecheck-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo "## validate tail"
+            echo '```'
+            tail -c 4000 validate-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo "## lint tail"
+            echo '```'
+            tail -c 4000 lint-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo "## vitest tail"
+            echo '```'
+            tail -c 20000 vitest-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+            echo "## build tail"
+            echo '```'
+            tail -c 16000 build-output.txt 2>/dev/null || echo "(no output)"
+            echo '```'
+          } > "ci-report/$sha.md"
+          git config user.name "ci-reporter"
+          git config user.email "actions@users.noreply.github.com"
+          mv "ci-report/$sha.md" "/tmp/report-$sha.md"
+          if git rev-parse -q --verify origin/ci-reports >/dev/null 2>&1; then
+            git fetch origin ci-reports
+            git checkout -B ci-reports origin/ci-reports
+          else
+            git checkout --orphan ci-reports
+            git rm -rf --cached -q . 2>/dev/null || true
+          fi
+          mkdir -p ci-report
+          mv "/tmp/report-$sha.md" "ci-report/$sha.md"
+          git add ci-report
+          git commit -m "ci: report for ${sha:0:7} [skip ci]" || echo "nothing to commit"
+          # 失敗を握り潰さない。pushが落ちればこのstepが赤になる
+          git push origin HEAD:refs/heads/ci-reports
+
+      - name: verdict
+        if: always()
+        run: |
+          fail=0
+          [ "${{ steps.install.outcome }}" = "success" ] || fail=1
+          [ "${{ steps.typecheck.outcome }}" = "success" ] || fail=1
+          [ "${{ steps.validate.outcome }}" = "success" ] || fail=1
+          [ "${{ steps.lint.outcome }}" = "success" ] || fail=1
+          [ "${{ steps.tests.outputs.exit }}" = "0" ] || fail=1
+          [ "${{ steps.build.outcome }}" = "success" ] || fail=1
+          if [ "$fail" = "1" ]; then
+            echo "CI FAILED (see ci-reports branch)"
+            exit 1
+          fi
+          echo "CI PASSED"
