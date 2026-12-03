@@ -392,3 +392,101 @@ body {
   margin: 0 0 16px;
   color: var(--sc-muted);
 }
+
+/* ---------- 動き(LINE を参考に、短く小さく。入力中表示や弾む動きは使わない) ---------- */
+
+:root {
+  --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* 届いた吹き出しは、話者側の下の角を起点に少し持ち上がりながら現れる */
+@keyframes sc-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sc-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sc-theme .cs-message.sc-enter {
+  animation: sc-bubble-in 220ms var(--sc-ease-out) both;
+}
+
+.sc-theme .cs-message.cs-message--incoming.sc-enter {
+  transform-origin: left bottom;
+}
+
+.sc-theme .cs-message.cs-message--outgoing.sc-enter {
+  transform-origin: right bottom;
+}
+
+.sc-theme .cs-message-separator.sc-enter-separator {
+  animation: sc-rise-in 240ms var(--sc-ease-out) both;
+}
+
+.sc-fade-in {
+  display: inline-block;
+  animation: sc-fade 200ms ease-out both;
+}
+
+/* 選択肢は相手の発言が出そろってから、左から順に少しずつ遅らせて出す */
+.sc-chip-enter {
+  animation: sc-rise-in 220ms var(--sc-ease-out) both;
+  animation-delay: calc(var(--sc-i, 0) * 50ms);
+}
+
+.sc-chip {
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.sc-chip:active {
+  transform: scale(0.97);
+}
+
+/* 発言を待つ間もチップ列の高さを保ち、一覧が上下に跳ねないようにする */
+.sc-choices {
+  min-height: calc(60px + env(safe-area-inset-bottom));
+}
+
+.sc-screen-enter {
+  animation: sc-fade 200ms ease-out both;
+}
+
+.sc-panel {
+  animation: sc-rise-in 280ms var(--sc-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
