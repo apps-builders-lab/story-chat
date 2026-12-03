@@ -2,10 +2,10 @@ import type { TranscriptEntry } from "../../lib/engine/index.ts";
 
 // 相手の反応の段取り。読者が送ると、相手が読み(既読)、打ち(入力中)、短い文を分けて送ってくる
 
-const READ_MS = 700;
-const TYPE_BASE_MS = 300;
-const TYPE_PER_CHAR_MS = 35;
-const TYPE_MAX_MS = 2000;
+const READ_MS = 500;
+const TYPE_BASE_MS = 250;
+const TYPE_PER_CHAR_MS = 20;
+const TYPE_MAX_MS = 1200;
 const SEPARATOR_MS = 350;
 
 /** 1つの entry を表示するまでの段取りの1段 */

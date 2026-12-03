@@ -21,7 +21,7 @@ describe("相手の反応の段取り", () => {
     const steps = revealSteps(t, 4);
     expect(steps.map((s) => s.action)).toEqual(["read", "show"]);
     expect(steps[0]!.typing).toBe(false);
-    expect(steps[0]!.delay).toBeGreaterThan(500);
+    expect(steps[0]!.delay).toBeGreaterThan(300);
     expect(revealSteps(t, 5)).toEqual([{ delay: typingTime("続き"), action: "show", typing: true }]);
   });
 
@@ -39,7 +39,7 @@ describe("相手の反応の段取り", () => {
   });
 
   it("打つ時間には上限がある", () => {
-    expect(typingTime("あ".repeat(500))).toBeLessThanOrEqual(Math.round(2000 * 1.15));
+    expect(typingTime("あ".repeat(500))).toBeLessThanOrEqual(Math.round(1200 * 1.15));
   });
 
   it("揺らぎは 0.85 から 1.15 の範囲で、同じ文には同じ値になる", () => {
