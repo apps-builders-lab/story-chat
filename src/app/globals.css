@@ -1,10 +1,19 @@
-/* chatscope の既定スタイルに、不足部品(開始画面、選択肢チップ、終了画面)だけを足す */
+/* 案B「生成りと若草」(docs/ui-design.md)。chatscope は CSS 変数を持たないため、.sc-theme を外側に付けてカスケードで上書きする */
+
+/* 配色は3画面で共有するため :root に置く */
 :root {
-  --sc-accent: #6ea9d7;
-  --sc-accent-strong: #3d7fb5;
-  --sc-bg: #eef2f6;
-  --sc-text: #1f2a36;
-  --sc-muted: #5b6b7b;
+  --sc-out-bg: #d9fdd3;
+  --sc-in-bg: #ffffff;
+  --sc-bubble-text: #111b21;
+  --sc-bg: #efeae2;
+  --sc-bg-outer: #e4ded4;
+  --sc-accent: #008069;
+  --sc-text: #111b21;
+  --sc-muted: #54656f;
+  --sc-bar-bg: #f0f2f5;
+  --sc-divider: #e9edef;
+  --sc-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  --sc-font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
 }
 
 * {
@@ -17,7 +26,9 @@ body {
   height: 100%;
   background: var(--sc-bg);
   color: var(--sc-text);
-  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-family: var(--sc-font);
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
 }
 
 .sc-shell {
@@ -26,44 +37,298 @@ body {
   min-height: 100dvh;
 }
 
+/* デスクトップでは外側を一段濃くし、端末の枠などは描かずに中央の段だけを置く */
+@media (min-width: 600px) {
+  html,
+  body {
+    background: var(--sc-bg-outer);
+  }
+}
+
+/* ---------- チャット画面: chatscope の上書き ---------- */
+
 .sc-chat {
   width: 100%;
-  max-width: 480px;
+  max-width: 560px;
   height: 100dvh;
+  background: var(--sc-bg);
 }
+
+.sc-theme .cs-main-container {
+  border: 0;
+  background: var(--sc-bg);
+  font-family: var(--sc-font);
+}
+
+.sc-theme .cs-chat-container,
+.sc-theme .cs-message-list {
+  background: var(--sc-bg);
+  color: var(--sc-text);
+}
+
+/* ヘッダ: 白の塗り、下線の代わりに薄い影 */
+.sc-theme .cs-conversation-header {
+  position: relative;
+  background: #ffffff;
+  border: 0;
+  box-shadow: 0 1px 0 rgba(11, 20, 26, 0.08);
+  padding: 10px 16px;
+  font-family: var(--sc-font);
+}
+
+.sc-theme .cs-conversation-header__user-name {
+  background: transparent;
+  color: var(--sc-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sc-theme .cs-conversation-header__info {
+  background: transparent;
+  color: var(--sc-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* 一覧: 左右対称の余白、既定の末尾の大きな隙間を詰める */
+.sc-theme .cs-message-list__scroll-wrapper {
+  padding: 12px 12px 0;
+}
+
+.sc-theme .cs-message-list__scroll-wrapper > .cs-message {
+  max-width: 76%;
+}
+
+.sc-theme .cs-message-list__scroll-wrapper > .cs-message:nth-last-child(4) {
+  margin-bottom: 12px;
+}
+
+/* 吹き出しの影が切れないよう、既定の overflow: hidden を外す */
+.sc-theme .cs-message {
+  overflow: visible;
+  font-family: var(--sc-font);
+}
+
+/* 間隔: 同じ側の連続は 2px、話者が変わる所は 12px。左右寄せの margin auto を壊さないよう margin-top だけを指定する */
+.sc-theme .cs-message-list .cs-message.cs-message--incoming:not(:first-child),
+.sc-theme .cs-message-list .cs-message.cs-message--outgoing:not(:first-child) {
+  margin-top: 2px;
+}
+
+.sc-theme .cs-message-list .cs-message.cs-message--incoming + .cs-message.cs-message--outgoing,
+.sc-theme .cs-message-list .cs-message.cs-message--outgoing + .cs-message.cs-message--incoming {
+  margin-top: 12px;
+}
+
+/* 吹き出し本体 */
+.sc-theme .cs-message .cs-message__content {
+  padding: 8px 12px;
+  font-family: var(--sc-font);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--sc-bubble-text);
+  box-shadow: var(--sc-shadow);
+}
+
+.sc-theme .cs-message.cs-message--incoming .cs-message__content {
+  background-color: var(--sc-in-bg);
+  border-radius: 8px;
+}
+
+.sc-theme .cs-message.cs-message--outgoing .cs-message__content {
+  background-color: var(--sc-out-bg);
+  border-radius: 8px;
+}
+
+/* 尻尾の代わりに、塊の最初の吹き出しだけ外側の上の角を詰めて話者の側を示す */
+.sc-theme .cs-message.cs-message--incoming.cs-message--first .cs-message__content,
+.sc-theme .cs-message.cs-message--incoming.cs-message--single .cs-message__content {
+  border-top-left-radius: 2px;
+}
+
+.sc-theme .cs-message.cs-message--outgoing.cs-message--first .cs-message__content,
+.sc-theme .cs-message.cs-message--outgoing.cs-message--single .cs-message__content {
+  border-top-right-radius: 2px;
+}
+
+/* 会話相手の切り替え: 全幅の罫線をやめ、中央の小札にする */
+.sc-theme .cs-message-list .cs-message-separator,
+.sc-theme .cs-message-list .cs-message-separator:not(:first-child) {
+  display: block;
+  width: fit-content;
+  max-width: 80%;
+  margin: 16px auto 4px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--sc-shadow);
+  color: var(--sc-muted);
+  font-family: var(--sc-font);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sc-theme .cs-message-separator::before,
+.sc-theme .cs-message-separator::after {
+  display: none;
+}
+
+.sc-theme .cs-message-separator + .cs-message.cs-message {
+  margin-top: 8px;
+}
+
+/* スクロールバー(perfect-scrollbar)の既定の水色を無彩色にそろえる */
+.sc-theme .ps__thumb-y,
+.sc-theme .ps__rail-y:hover > .ps__thumb-y,
+.sc-theme .ps__rail-y:focus > .ps__thumb-y,
+.sc-theme .ps__rail-y.ps--clicking .ps__thumb-y {
+  background-color: rgba(11, 20, 26, 0.22);
+}
+
+.sc-theme .ps .ps__rail-y:hover,
+.sc-theme .ps .ps__rail-y:focus,
+.sc-theme .ps .ps__rail-y.ps--clicking {
+  background-color: transparent;
+}
+
+/* ---------- 選択肢チップ ---------- */
+
+.sc-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--sc-bar-bg);
+}
+
+.sc-chip {
+  min-height: 40px;
+  padding: 8px 16px;
+  font-family: var(--sc-font);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--sc-accent);
+  box-shadow: var(--sc-shadow);
+  cursor: pointer;
+}
+
+.sc-chip:active,
+.sc-chip-ending {
+  background: var(--sc-accent);
+  color: #ffffff;
+}
+
+.sc-chip:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .sc-chip:not(.sc-chip-ending):hover {
+    background: #f5f6f6;
+  }
+}
+
+/* ---------- 開始画面と終了画面 ---------- */
 
 .sc-panel {
   width: 100%;
   max-width: 480px;
   margin: auto 16px;
-  padding: 32px 24px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 8%);
+  padding: 28px 20px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: var(--sc-shadow);
 }
 
 .sc-title {
-  margin: 0 0 24px;
-  font-size: 1.5rem;
+  margin: 0 0 20px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
   text-align: center;
+}
+
+/* 作品の選択: 区切り線付きのリスト、選択中は左の丸印で示す */
+.sc-picker {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+  border-top: 1px solid var(--sc-divider);
+}
+
+.sc-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 4px;
+  font-family: var(--sc-font);
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--sc-divider);
+  background: transparent;
+  color: var(--sc-text);
+  cursor: pointer;
+}
+
+.sc-pick::before {
+  content: "";
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #8696a0;
+  border-radius: 50%;
+}
+
+.sc-pick[aria-pressed="true"]::before {
+  border-color: var(--sc-accent);
+  box-shadow: inset 0 0 0 3px #ffffff;
+  background: var(--sc-accent);
+}
+
+.sc-pick:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: -2px;
+}
+
+.sc-pick > span:first-child {
+  flex-grow: 1;
+}
+
+.sc-pick-badge {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--sc-accent);
 }
 
 .sc-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .sc-label {
-  font-size: 0.95rem;
+  font-size: 14px;
   color: var(--sc-muted);
 }
 
 .sc-input {
   padding: 12px;
-  font-size: 1rem;
-  border: 1px solid #c8d3dd;
+  font-family: var(--sc-font);
+  font-size: 16px;
+  border: 1px solid #d1d7db;
   border-radius: 8px;
+  background: #ffffff;
+  color: var(--sc-text);
 }
 
 .sc-input:focus {
@@ -72,66 +337,42 @@ body {
 }
 
 .sc-button {
-  padding: 12px 16px;
-  font-size: 1rem;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-family: var(--sc-font);
+  font-size: 16px;
   border: 1px solid var(--sc-accent);
   border-radius: 999px;
-  background: #fff;
-  color: var(--sc-accent-strong);
+  background: #ffffff;
+  color: var(--sc-accent);
   cursor: pointer;
 }
 
 .sc-button-primary {
   background: var(--sc-accent);
-  color: #fff;
+  color: #ffffff;
 }
 
 .sc-button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
+}
+
+.sc-button:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: 2px;
 }
 
 .sc-resume {
   display: flex;
   flex-direction: column;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .sc-notice {
   margin: 16px 0 0;
-  font-size: 0.9rem;
+  font-size: 14px;
   color: #a5442f;
-}
-
-.sc-choices {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px;
-  border-top: 1px solid #d1dbe3;
-  background: #fff;
-}
-
-.sc-chip {
-  padding: 8px 14px;
-  font-size: 0.95rem;
-  border: 1px solid var(--sc-accent);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--sc-accent-strong);
-  cursor: pointer;
-}
-
-.sc-chip:hover,
-.sc-chip:focus-visible {
-  background: var(--sc-accent);
-  color: #fff;
-}
-
-.sc-chip-ending {
-  background: var(--sc-accent);
-  color: #fff;
 }
 
 .sc-ending {
@@ -143,6 +384,7 @@ body {
 
 .sc-ending-kicker {
   margin: 0;
+  font-size: 14px;
   color: var(--sc-muted);
 }
 
@@ -151,36 +393,137 @@ body {
   color: var(--sc-muted);
 }
 
-.sc-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 24px;
+/* ---------- 動き(LINE を参考に、短く小さく。入力中表示や弾む動きは使わない) ---------- */
+
+:root {
+  --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.sc-pick {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  font-size: 1rem;
-  text-align: left;
-  border: 1px solid #c8d3dd;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--sc-text);
-  cursor: pointer;
+/* 届いた吹き出しは、話者側の下の角を起点に少し持ち上がりながら現れる */
+@keyframes sc-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.sc-pick[aria-pressed="true"] {
-  border-color: var(--sc-accent);
-  outline: 2px solid var(--sc-accent);
-  background: #f2f8fd;
+@keyframes sc-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.sc-pick-badge {
+@keyframes sc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sc-theme .cs-message.sc-enter {
+  animation: sc-bubble-in 220ms var(--sc-ease-out) both;
+}
+
+.sc-theme .cs-message.cs-message--incoming.sc-enter {
+  transform-origin: left bottom;
+}
+
+.sc-theme .cs-message.cs-message--outgoing.sc-enter {
+  transform-origin: right bottom;
+}
+
+.sc-theme .cs-message-separator.sc-enter-separator {
+  animation: sc-rise-in 240ms var(--sc-ease-out) both;
+}
+
+.sc-fade-in {
+  display: inline-block;
+  animation: sc-fade 200ms ease-out both;
+}
+
+/* 選択肢は相手の発言が出そろってから、左から順に少しずつ遅らせて出す */
+.sc-chip-enter {
+  animation: sc-rise-in 220ms var(--sc-ease-out) both;
+  animation-delay: calc(var(--sc-i, 0) * 50ms);
+}
+
+.sc-chip {
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.sc-chip:active {
+  transform: scale(0.97);
+}
+
+/* 発言を待つ間もチップ列の高さを保ち、一覧が上下に跳ねないようにする */
+.sc-choices {
+  min-height: calc(60px + env(safe-area-inset-bottom));
+}
+
+.sc-screen-enter {
+  animation: sc-fade 200ms ease-out both;
+}
+
+.sc-panel {
+  animation: sc-rise-in 280ms var(--sc-ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- 既読と入力中(相手の反応の段取り) ---------- */
+
+/* 既読: LINE のように、読者の吹き出しの左下に小さく添える */
+.sc-theme .cs-message.cs-message--outgoing.sc-read::before {
+  content: "既読";
+  align-self: flex-end;
   flex-shrink: 0;
-  font-size: 0.8rem;
-  color: var(--sc-accent-strong);
+  margin-right: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--sc-muted);
+  white-space: nowrap;
+}
+
+.sc-theme .cs-message.sc-read-enter::before {
+  animation: sc-fade 200ms ease-out both;
+}
+
+/* 入力中: ヘッダの作品名の位置に出し、ゆっくり明滅させる */
+@keyframes sc-typing-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.sc-typing {
+  display: inline-block;
+  color: var(--sc-accent);
+  animation:
+    sc-fade 150ms ease-out both,
+    sc-typing-pulse 1.4s ease-in-out 150ms infinite;
 }
