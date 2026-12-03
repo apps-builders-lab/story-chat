@@ -2,17 +2,20 @@
 
 import {
   ChatContainer,
+  Conversation,
   ConversationHeader,
+  ConversationList,
   MainContainer,
   Message,
   MessageInput,
   MessageList,
-  MessageSeparator,
+  Sidebar,
 } from "@chatscope/chat-ui-kit-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { currentChoices, type Playthrough, type TranscriptEntry } from "../../lib/engine/index.ts";
 import type { Story } from "../../lib/schema.ts";
-import { isCharaSwitch, revealSteps } from "./reveal.ts";
+import { revealSteps } from "./reveal.ts";
+import { canDeliver, roomOf, skipTarget, summarizeRooms, type SeenFrom } from "./rooms.ts";
 
 type Props = {
   story: Story;
@@ -24,40 +27,30 @@ type Props = {
 };
 
 type Bubble = { key: string; direction: "incoming" | "outgoing"; text: string; animate: boolean; read: boolean };
-type Row =
-  | { kind: "bubble"; bubble: Bubble }
-  | { kind: "separator"; key: string; label: string; animate: boolean };
+type Banner = { key: number; room: string; name: string; text: string };
 
-function toRows(transcript: TranscriptEntry[], animateFrom: number, readUpTo: number): Row[] {
-  const rows: Row[] = [];
-  transcript.forEach((e, i) => {
-    const animate = i >= animateFrom;
-    if (e.kind === "chapter") {
-      // 会話相手が切り替わる位置にだけ区切りを入れる(吹き出しには話者名を付けない)
-      if (isCharaSwitch(transcript, i)) {
-        rows.push({ kind: "separator", key: `sep-${i}`, label: e.charaName, animate });
-      }
-    } else {
-      rows.push({
-        kind: "bubble",
-        bubble: {
-          key: `msg-${i}`,
-          direction: e.kind === "line" ? "incoming" : "outgoing",
-          text: e.text,
-          animate,
-          read: e.kind === "choice" && i < readUpTo,
-        },
-      });
-    }
+const BANNER_MS = 5000;
+
+/** 開いている部屋の吹き出し。章の入口は部屋の切り替えで表すので吹き出しにしない */
+function roomBubbles(story: Story, visible: TranscriptEntry[], room: string, animateFrom: number, readUpTo: number): Bubble[] {
+  const bubbles: Bubble[] = [];
+  visible.forEach((e, i) => {
+    if (e.kind === "chapter" || roomOf(story, e) !== room) return;
+    bubbles.push({
+      key: `msg-${i}`,
+      direction: e.kind === "line" ? "incoming" : "outgoing",
+      text: e.text,
+      animate: i >= animateFrom,
+      read: e.kind === "choice" && i < readUpTo,
+    });
   });
-  return rows;
+  return bubbles;
 }
 
-function position(rows: Row[], i: number): "single" | "first" | "normal" | "last" {
-  const dir = (r: Row | undefined) => (r?.kind === "bubble" ? r.bubble.direction : null);
-  const self = dir(rows[i]);
-  const samePrev = dir(rows[i - 1]) === self;
-  const sameNext = dir(rows[i + 1]) === self;
+function position(bubbles: Bubble[], i: number): "single" | "first" | "normal" | "last" {
+  const self = bubbles[i]?.direction;
+  const samePrev = bubbles[i - 1]?.direction === self;
+  const sameNext = bubbles[i + 1]?.direction === self;
   if (samePrev && sameNext) return "normal";
   if (samePrev) return "last";
   if (sameNext) return "first";
@@ -66,6 +59,20 @@ function position(rows: Row[], i: number): "single" | "first" | "normal" | "last
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function charaName(story: Story, chara: string): string {
+  return story.index.characters.find((c) => c.id === chara)?.name ?? chara;
+}
+
+/** chatscope の Conversation は div なので、キーボードでも開けるようにする */
+function activateOnKey(open: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open();
+    }
+  };
 }
 
 /** 入力欄の代わりに置く選択肢のチップ列。chatscope の ChatContainer に MessageInput の位置として認識させる */
@@ -79,17 +86,31 @@ function ChoiceBar({ children }: { as?: unknown; children: ReactNode }) {
 
 export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Props) {
   const { transcript } = play;
+  // 返事を待っている部屋。読者が選べるのはこの部屋だけ
+  const activeRoom = story.chapters[play.state.chapterId]?.chara ?? "";
   // shown: 表示済みの件数、step: 次の entry の段取りの何段目か、readUpTo: これより前の読者の吹き出しは既読
   const [progress, setProgress] = useState({ shown: initialShown, step: 0, readUpTo: initialShown });
-  // 動かすのはこの画面を開いてから届いた発言だけ
-  const [animateFrom] = useState(initialShown);
+  // null は一覧を見ている状態(狭い画面のみ)
+  const [openRoom, setOpenRoom] = useState<string | null>(activeRoom);
+  // 再開時は、それまでの発言を全部見たものとして扱う
+  const [seenFrom, setSeenFrom] = useState<SeenFrom>(() =>
+    Object.fromEntries(story.index.characters.map((c) => [c.id, initialShown])),
+  );
+  // 動かすのは、この部屋を開いてから届いた発言だけ
+  const [animateFrom, setAnimateFrom] = useState(initialShown);
+  const [banner, setBanner] = useState<Banner | null>(null);
   const { shown, step, readUpTo } = progress;
   const done = shown >= transcript.length;
 
+  // 開いている部屋は、届いた分まで常に見ている
+  const seen: SeenFrom = openRoom === null ? seenFrom : { ...seenFrom, [openRoom]: shown };
+  const deliverable = canDeliver(story, transcript, shown, openRoom, seen);
+
   useEffect(() => {
-    if (progress.shown >= transcript.length) return;
+    if (progress.shown >= transcript.length || !deliverable) return;
     if (prefersReducedMotion()) {
-      setProgress({ shown: transcript.length, step: 0, readUpTo: transcript.length });
+      const to = skipTarget(story, transcript, progress.shown, openRoom, seen);
+      setProgress({ shown: to, step: 0, readUpTo: to });
       return;
     }
     const steps = revealSteps(transcript, progress.shown);
@@ -102,91 +123,157 @@ export function ChatScreen({ story, play, initialShown, onChoose, onEnding }: Pr
       );
     }, current.delay);
     return () => window.clearTimeout(timer);
-  }, [progress, transcript]);
+    // seen は openRoom と seenFrom から決まるので、依存に含めない
+  }, [progress, transcript, deliverable, openRoom, story]);
 
-  const typing = !done && (revealSteps(transcript, shown)[step]?.typing ?? false);
+  // 開いていない部屋に発言が届いたら、LINE の通知のように上部に出す
+  const lastShown = useRef(shown);
+  useEffect(() => {
+    const from = lastShown.current;
+    lastShown.current = shown;
+    if (openRoom === null) return;
+    const arrived = transcript.slice(from, shown).filter((e) => e.kind === "line" && roomOf(story, e) !== openRoom);
+    const last = arrived[arrived.length - 1];
+    if (!last || last.kind !== "line") return;
+    const room = roomOf(story, last);
+    setBanner({ key: shown, room, name: charaName(story, room), text: last.text });
+  }, [shown, openRoom, story, transcript]);
+
+  useEffect(() => {
+    if (!banner) return;
+    const timer = window.setTimeout(() => setBanner(null), BANNER_MS);
+    return () => window.clearTimeout(timer);
+  }, [banner]);
+
+  const open = (room: string | null) => {
+    setSeenFrom((s) => ({ ...s, ...(openRoom !== null && { [openRoom]: shown }), ...(room !== null && { [room]: shown }) }));
+    setOpenRoom(room);
+    setAnimateFrom(shown);
+    if (room !== null) setBanner((b) => (b?.room === room ? null : b));
+  };
+
+  const pending = transcript[shown];
+  const typing =
+    !done && deliverable && pending !== undefined && roomOf(story, pending) === openRoom && (revealSteps(transcript, shown)[step]?.typing ?? false);
   const visible = transcript.slice(0, shown);
-  const rows = toRows(visible, animateFrom, readUpTo);
-
-  // ヘッダの名前は、区切りが届いた時点で切り替える
-  const lastChapter = [...visible].reverse().find((e) => e.kind === "chapter");
-  const charaName = lastChapter?.kind === "chapter" ? lastChapter.charaName : "";
+  const rooms = summarizeRooms(story, visible, seen);
+  const otherUnread = rooms.filter((r) => r.chara !== openRoom).reduce((n, r) => n + r.unread, 0);
+  const bubbles = openRoom === null ? [] : roomBubbles(story, visible, openRoom, animateFrom, readUpTo);
   const choices = currentChoices(story, play.state);
+  const canAnswer = done && openRoom === activeRoom;
 
-  // 待ち時間を飛ばしたい読者のために、一覧を押すと残りをすぐ表示する
+  // 待ち時間を飛ばしたい読者のために、一覧を押すと届いている分をすぐ表示する
   const skip = () => {
-    if (!done) setProgress({ shown: transcript.length, step: 0, readUpTo: transcript.length });
+    const to = skipTarget(story, transcript, shown, openRoom, seen);
+    if (to > shown) setProgress({ shown: to, step: 0, readUpTo: to });
   };
 
   return (
     <main className="sc-shell">
-      <div className="sc-chat sc-theme sc-screen-enter">
+      <div className={`sc-chat sc-theme sc-screen-enter ${openRoom === null ? "sc-view-list" : "sc-view-room"}`}>
+        {banner && (
+          <button
+            key={banner.key}
+            type="button"
+            className="sc-banner"
+            onClick={() => open(banner.room)}
+            aria-label={`${banner.name}からの新着メッセージを開く`}
+          >
+            <span className="sc-banner-name">{banner.name}</span>
+            <span className="sc-banner-text">{banner.text}</span>
+          </button>
+        )}
         <MainContainer>
-          <ChatContainer>
-            <ConversationHeader>
-              <ConversationHeader.Content
-                userName={
-                  <span key={charaName} className="sc-fade-in">
-                    {charaName}
-                  </span>
-                }
-                info={
-                  typing ? (
-                    <span key="typing" className="sc-typing">
-                      入力中…
+          <Sidebar position="left" scrollable={false} className="sc-talk-list">
+            <div className="sc-talk-list-head">
+              <span className="sc-talk-list-title">トーク</span>
+              <span className="sc-talk-list-story">{story.index.meta.title}</span>
+            </div>
+            <ConversationList>
+              {rooms.map((r) => (
+                <Conversation
+                  key={r.chara}
+                  name={r.name}
+                  info={r.lastText}
+                  unreadCnt={r.unread}
+                  active={r.chara === openRoom}
+                  onClick={() => open(r.chara)}
+                  onKeyDown={activateOnKey(() => open(r.chara))}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={r.unread > 0 ? `${r.name}、未読${r.unread}件` : r.name}
+                />
+              ))}
+            </ConversationList>
+          </Sidebar>
+          {openRoom === null ? (
+            <div className="sc-room-empty">トークを選んでください</div>
+          ) : (
+            <ChatContainer>
+              <ConversationHeader>
+                <ConversationHeader.Back className="sc-back">
+                  <button type="button" className="sc-back-button" onClick={() => open(null)} aria-label="トーク一覧へ戻る">
+                    <span aria-hidden="true">‹</span>
+                    {otherUnread > 0 && <span className="sc-back-count">{otherUnread}</span>}
+                  </button>
+                </ConversationHeader.Back>
+                <ConversationHeader.Content
+                  userName={
+                    <span key={openRoom} className="sc-fade-in">
+                      {charaName(story, openRoom)}
                     </span>
-                  ) : (
-                    <span key="title" className="sc-fade-in">
-                      {story.index.meta.title}
-                    </span>
-                  )
-                }
-              />
-            </ConversationHeader>
-            <MessageList scrollBehavior="smooth" onClick={skip}>
-              {rows.map((row, i) =>
-                row.kind === "separator" ? (
-                  <MessageSeparator key={row.key} className={row.animate ? "sc-enter-separator" : undefined}>
-                    {row.label}
-                  </MessageSeparator>
-                ) : (
+                  }
+                  info={
+                    typing ? (
+                      <span key="typing" className="sc-typing">
+                        入力中…
+                      </span>
+                    ) : (
+                      <span key="title" className="sc-fade-in">
+                        {story.index.meta.title}
+                      </span>
+                    )
+                  }
+                />
+              </ConversationHeader>
+              <MessageList key={openRoom} scrollBehavior="smooth" onClick={skip}>
+                {bubbles.map((b, i) => (
                   <Message
-                    key={row.bubble.key}
+                    key={b.key}
                     className={
-                      [row.bubble.animate && "sc-enter", row.bubble.read && "sc-read", row.bubble.read && row.bubble.animate && "sc-read-enter"]
-                        .filter(Boolean)
-                        .join(" ") || undefined
+                      [b.animate && "sc-enter", b.read && "sc-read", b.read && b.animate && "sc-read-enter"].filter(Boolean).join(" ") ||
+                      undefined
                     }
-                    model={{ direction: row.bubble.direction, position: position(rows, i) }}
+                    model={{ direction: b.direction, position: position(bubbles, i) }}
                   >
                     {/* 既定の html 表示はプレイヤー名をHTMLとして解釈するため、テキスト表示を使う */}
-                    <Message.TextContent text={row.bubble.text} />
+                    <Message.TextContent text={b.text} />
                   </Message>
-                ),
-              )}
-            </MessageList>
-            <ChoiceBar as={MessageInput}>
-              {!done
-                ? null
-                : play.state.ending !== null
-                  ? (
-                    <button type="button" className="sc-chip sc-chip-ending sc-chip-enter" onClick={onEnding}>
-                      結末へ進む
-                    </button>
-                  )
-                  : choices.map((c, i) => (
-                    <button
-                      key={`${play.state.chapterId}-${c.id}`}
-                      type="button"
-                      className="sc-chip sc-chip-enter"
-                      style={{ "--sc-i": i } as CSSProperties}
-                      onClick={() => onChoose(c.id)}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-            </ChoiceBar>
-          </ChatContainer>
+                ))}
+              </MessageList>
+              <ChoiceBar as={MessageInput}>
+                {!canAnswer
+                  ? null
+                  : play.state.ending !== null
+                    ? (
+                      <button type="button" className="sc-chip sc-chip-ending sc-chip-enter" onClick={onEnding}>
+                        結末へ進む
+                      </button>
+                    )
+                    : choices.map((c, i) => (
+                      <button
+                        key={`${play.state.chapterId}-${c.id}`}
+                        type="button"
+                        className="sc-chip sc-chip-enter"
+                        style={{ "--sc-i": i } as CSSProperties}
+                        onClick={() => onChoose(c.id)}
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+              </ChoiceBar>
+            </ChatContainer>
+          )}
         </MainContainer>
       </div>
     </main>
