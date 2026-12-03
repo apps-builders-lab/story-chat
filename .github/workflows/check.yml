@@ -51,7 +51,7 @@ jobs:
       - id: tests
         continue-on-error: true
         run: |
-          npx vitest run --reporter=basic 2>&1 | tee vitest-output.txt
+          npx vitest run 2>&1 | tee vitest-output.txt
           code=${PIPESTATUS[0]}
           echo "exit=$code" >> "$GITHUB_OUTPUT"
           exit 0
